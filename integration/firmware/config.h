@@ -24,7 +24,7 @@
 #define HIT_RELEASE_SAMPLES 3U
 #define HIT_REFERENCE_MIN 128U
 /* ================= 서보 위치 및 게임 시간 ================= */
-/* Keep the installed standing reference and command 30 degrees of travel. */
+/* Keep the installed standing reference and command 60 degrees of travel (90° -> 150°). */
 #define SERVO_STAND_ANGLE 90U
 #define SERVO_DOWN_ANGLE (SERVO_STAND_ANGLE + 60U)
 #define HIT_BRAKE_MS 100U
