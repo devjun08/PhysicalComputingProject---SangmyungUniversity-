@@ -62,7 +62,7 @@ void Servo_Init(void)
     TIM_Cmd(TIM4, ENABLE);
 }
 
-/* ---------- 각도를 PWM 펄스 폭으로 환산 (0~180°, 1000~2000µs) ---------- */
+/* ---------- 각도를 PWM 펄스 폭으로 환산 (0~180°, 500~2400µs) ---------- */
 void Servo_SetAngle(uint16_t angle)
 {
     uint32_t pulse_us;
