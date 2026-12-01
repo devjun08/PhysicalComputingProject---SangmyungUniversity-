@@ -7,7 +7,11 @@
 #include "protocol.h"
 #include "hit_detector.h"
 MockTimer mock_tim;
-unsigned mock_switches;
+unsigned mock_switches, mock_pending;
+static uint32_t mock_now;
+uint32_t Timebase_Now(void) { return mock_now; }
+void EXTI4_IRQHandler(void);
+void EXTI15_10_IRQHandler(void);
 static unsigned wire_state, hits, zone, reaction, down_count;
 void Comm_SetState(uint8_t value) { wire_state = value; }
 void Comm_SetAdc(const uint16_t *values) { (void)values; }
@@ -40,7 +44,7 @@ int main(void)
     Game_Command('5',23191); Game_Update(23191);
     assert(mock_tim.CCR1==560);
     Game_Sensors(adc,23192); Game_Sensors(adc,23202); Game_Sensors(adc,23212);
-    adc[2]=2400;
+    adc[2]=2800;
     Game_Sensors(adc,23222); Game_Sensors(adc,23232);
     assert(hits==0); /* Two scans are insufficient. */
     Game_Sensors(adc,23242);
@@ -53,24 +57,35 @@ int main(void)
     Game_Sensors(adc,25152); assert(hits==1); /* persistent light cannot re-hit */
     adc[2]=3800;
     Game_Sensors(adc,25162); Game_Sensors(adc,25172); Game_Sensors(adc,25182);
-    adc[2]=2400;
+    adc[2]=2800;
     Game_Sensors(adc,25192); Game_Sensors(adc,25202); Game_Sensors(adc,25212);
     assert(hits==2);
 #else
     assert(wire_state==ST_PATROL && hits==0);
 #endif
     Game_Command(CMD_END,26000); assert(wire_state==ST_GAMEOVER);
-    mock_switches=0; Game_Command(CMD_START,27000); Game_Update(31500);
+    mock_switches=0; Game_Command(CMD_START,27000); Game_Update(27000U + MOTOR_TIMEOUT_MS);
     assert(Motor_Status()==MOTOR_FAULT && Motor_Error()==1 && wire_state==ST_GAMEOVER);
     assert(mock_tim.CCR1==0 && mock_tim.CCR2==0);
     home(40000); /* start retries after a fault */
-    mock_switches=GPIO_Pin_10; Game_Update(43191);
+    mock_now=43191;
+    mock_pending=EXTI_Line10;
+    EXTI15_10_IRQHandler();
+    assert(mock_pending==0);
+    Game_Update(43191);
     assert(mock_tim.CCR1==0 && mock_tim.CCR2==0);
-    mock_switches=0; Game_Update(43221); assert(mock_tim.CCR2==560);
-    mock_switches=GPIO_Pin_4|GPIO_Pin_10; Game_Update(43222);
+    Game_Update(43220); assert(mock_tim.CCR1==0 && mock_tim.CCR2==0);
+    Game_Update(43221); assert(mock_tim.CCR2==560);
+    mock_now=43391;
+    mock_pending=EXTI_Line4;
+    EXTI4_IRQHandler();
+    assert(mock_pending==0);
+    Game_Update(43391); assert(mock_tim.CCR1==0 && mock_tim.CCR2==0);
+    Game_Update(43421); assert(mock_tim.CCR1==560);
+    mock_switches=GPIO_Pin_4|GPIO_Pin_10; Game_Update(43422);
     assert(Motor_Status()==MOTOR_FAULT && Motor_Error()==5);
     /* Unsigned elapsed time remains correct across millisecond counter wrap. */
-    mock_switches=0; Motor_Home(0xfffffff0U); Motor_Update(0x1184U);
+    mock_switches=0; Motor_Home(0xfffffff0U); Motor_Update(0xfffffff0U + MOTOR_TIMEOUT_MS);
     assert(Motor_Status()==MOTOR_FAULT && Motor_Error()==1);
     {
         ProtoStatus status={0}; uint8_t frame[27];
