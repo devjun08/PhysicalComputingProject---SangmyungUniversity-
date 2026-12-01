@@ -464,12 +464,9 @@ void Motor_Update(uint32_t now)
 
             clear_switch_events();
         }
-
-        /*
         else if (dt >= MOTOR_TIMEOUT_MS) {
             fail(1U);
         }
-        */
 
         break;
 
@@ -519,13 +516,9 @@ void Motor_Update(uint32_t now)
 
             clear_switch_events();
         }
-
-        /*
         else if (dt >= MOTOR_TIMEOUT_MS) {
             fail(2U);
         }
-        */
-
         else if (dt >= MOTOR_LEAVE_MS &&
                  rev_level) {
             fail(6U);
@@ -614,13 +607,9 @@ void Motor_Update(uint32_t now)
 
             clear_switch_events();
         }
-
-        /*
         else if (dt >= MOTOR_TIMEOUT_MS) {
             fail(7U);
         }
-        */
-
         else if (dt >= MOTOR_LEAVE_MS &&
                  ((forward && rev_level) ||
                   (!forward && end_level))) {
