@@ -12,7 +12,9 @@
 #define MOTOR_LEAVE_MS 300U
 #define MOTOR_CENTER_TRIM_MS 0
 /* ================= 센서 주기 및 피격 판정 ================= */
+#define SENSOR_SCAN_HZ 10000U
 #define SENSOR_PERIOD_MS 10U
+#define SENSOR_TIMEOUT_MS (3U * SENSOR_PERIOD_MS)
 /* Conservative relative detection: compare one channel against the other eight. */
 #ifndef HIT_DETECTION_ENABLED
 #define HIT_DETECTION_ENABLED 1

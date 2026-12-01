@@ -1,3 +1,4 @@
+/* AI 활용: TIM3/ADC/DMA 계측과 통합 연결 코드 작성에 생성형 AI를 사용했습니다. */
 #include "stm32f4xx.h"
 #include "config.h"
 #include "comm.h"
@@ -12,8 +13,10 @@
 /* ================= main ================= */
 int main(void)
 {
-    uint32_t last_sample = 0U;
     uint16_t adc[9];
+    uint32_t last_sample = 0U;
+    uint8_t pending_sample = 0U;
+    uint8_t sensor_fault = 0U;
     SystemCoreClockUpdate();
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_1);
     Motor_Init(); /* PWM을 0으로 시작하고 PA5를 오류 표시용으로 설정 */
@@ -24,18 +27,29 @@ int main(void)
         while (1) {} /* 클럭 설정 오류. 모터를 정지 상태로 유지한다. */
     }
     /* ---------- 서보, PC 통신, 1ms 타임베이스, ADC 초기화 ---------- */
-    Servo_Init(); Comm_Init(); Timebase_Init(); Sensors_Init();
+    Servo_Init(); Comm_Init(); Timebase_Init();
     Game_Init(Timebase_Now());
+    Sensors_Init();
     /* ---------- PC 명령 → 게임 상태 → 센서 확인 → 상태 송신 ---------- */
     while (1) {
+        SensorReadStatus sample = Sensors_Read(adc);
         uint32_t now = Timebase_Now();
         int command;
-        while ((command = Comm_GetCommand()) >= 0) Game_Command(command, now);
+        if (sample == SENSOR_SAMPLE_READY) pending_sample = 1U;
+        if (sample == SENSOR_FAULT && !sensor_fault) {
+            sensor_fault = 1U;
+            pending_sample = 0U;
+            Game_Command(CMD_END, now);
+        }
+        while ((command = Comm_GetCommand()) >= 0) {
+            if (!sensor_fault || command != CMD_START) Game_Command(command, now);
+        }
         Game_Update(now);
-        if (now - last_sample >= SENSOR_PERIOD_MS) {
+        /* Preserve the detector's 10 ms spacing even when IRQ delivery jitters. */
+        if (pending_sample && now - last_sample >= SENSOR_PERIOD_MS) {
+            pending_sample = 0U;
             last_sample = now;
-            if (Sensors_Read(adc)) Game_Sensors(adc, Timebase_Now());
-            else Game_Command(CMD_END, Timebase_Now());
+            Game_Sensors(adc, now);
         }
         Comm_Process();
     }

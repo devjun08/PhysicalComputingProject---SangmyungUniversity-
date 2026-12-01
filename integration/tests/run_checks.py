@@ -25,6 +25,35 @@ for i, name in enumerate(sorted(constants)):
 for name in sorted(functions - {'GPIO_ReadInputDataBit'}):
     header += f'#define {name}(...) ((void)0)\n'
 header += '#define GPIO_ReadInputDataBit(port,pin) ((mock_switches & (pin)) ? 0 : 1)\n'
+
+header += """
+#define RESET 0
+#define EXTI_Line4 (1U << 4)
+#define EXTI_Line10 (1U << 10)
+#define EXTI_PortSourceGPIOB 0U
+#define EXTI_PinSource4 4U
+#define EXTI_PinSource10 10U
+#define EXTI_Mode_Interrupt 0U
+#define EXTI_Trigger_Falling 0U
+#define EXTI4_IRQn 10U
+#define EXTI15_10_IRQn 40U
+typedef struct {
+    unsigned EXTI_Line, EXTI_Mode, EXTI_Trigger, EXTI_LineCmd;
+} EXTI_InitTypeDef;
+typedef struct {
+    unsigned NVIC_IRQChannel, NVIC_IRQChannelPreemptionPriority, NVIC_IRQChannelSubPriority, NVIC_IRQChannelCmd;
+} NVIC_InitTypeDef;
+extern unsigned mock_pending;
+#define EXTI_GetITStatus(line) (mock_pending & (line))
+#define EXTI_ClearITPendingBit(line) (mock_pending &= ~(line))
+#define EXTI_StructInit(...) ((void)0)
+#define EXTI_Init(...) ((void)0)
+#define SYSCFG_EXTILineConfig(...) ((void)0)
+#define NVIC_Init(...) ((void)0)
+#define __get_PRIMASK() 0U
+#define __disable_irq() ((void)0)
+#define __set_PRIMASK(value) ((void)(value))
+"""
 with tempfile.TemporaryDirectory() as work:
     work = Path(work)
     (work / 'stm32f4xx.h').write_text(header)
@@ -41,6 +70,10 @@ for node in project.findall('file/name'):
     if not relative.startswith('Libraries/'):
         assert (root/relative).is_file(), relative
 sources=[p.read_text() for p in firmware.glob('*.c')]
-for handler in ['main','TIM2_IRQHandler','USART2_IRQHandler']:
+vectors = (firmware/'startup_stm32f411xe.s').read_text()
+for handler in ['main','TIM2_IRQHandler','USART2_IRQHandler',
+                'EXTI4_IRQHandler','EXTI15_10_IRQHandler','DMA2_Stream0_IRQHandler']:
     assert sum(len(re.findall(r'\b'+handler+r'\(void\)\s*\{',s)) for s in sources)==1,handler
+    if handler != 'main':
+        assert re.search(r'\bDCD\s+' + handler + r'\b', vectors),handler
 print('IAR source paths and interrupt ownership checks passed')
